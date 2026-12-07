@@ -1,6 +1,11 @@
 name: Collect HIRA hospitals
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/collect_hospitals.py'
+      - '.github/workflows/collect-hospitals.yml'
   schedule:
     - cron: '0 18 * * 0'
 permissions:
