@@ -10,6 +10,15 @@ def get(url):
 def save(p,obj):
     t=p.with_suffix(".tmp");t.write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8");t.replace(p)
 def download():
+    # Confirmed source URL supplied by the operator, snapshot 2026-09-30.
+    direct = "https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000007735984&fileDetailSn=1&dataNm=%EA%B1%B4%EA%B0%95%EB%B3%B4%ED%97%98%EC%8B%AC%EC%82%AC%ED%8F%89%EA%B0%80%EC%9B%90_%EC%A0%84%EA%B5%AD%20%EB%B3%91%EC%9D%98%EC%9B%90%20%EB%B0%8F%20%EC%95%BD%EA%B5%AD%20%ED%98%84%ED%99%A9_20260930"
+    raw = get(direct)
+    if len(raw)>200_000_000: raise RuntimeError("Source exceeds download size limit")
+    if raw.startswith(b"PK") or (b"," in raw[:4096] and not raw.lstrip().startswith(b"<")):
+        print("Downloaded official snapshot:",len(raw),"bytes")
+        return raw
+    raise RuntimeError("Official direct URL returned unexpected content")
+def discover_download():
     page=get(PAGE).decode("utf-8",errors="replace")
     urls=[]
     for m in re.finditer(r'["\']([^"\']*(?:fileDownload\.do|downloadFile\.do|fileDownload\.zip)[^"\']*)["\']',page,re.I):
@@ -58,7 +67,7 @@ def main():
                 if not ident or not nm or not addr: continue
                 typ=str(r.get("종별코드명") or r.get("종별명") or "")
                 group="pharmacies" if "약국" in typ or "약국" in name else "hospitals"
-                groups[group][str(ident)]={"id":str(ident),"name":str(nm),"address":str(addr),"type":typ,"phone":r.get("전화번호"),"longitude":r.get("좌표(X)") or r.get("X좌표"),"latitude":r.get("좌표(Y)") or r.get("Y좌표"),"reference_date":None}
+                groups[group][str(ident)]={"id":str(ident),"name":str(nm),"address":str(addr),"type":typ,"phone":r.get("전화번호"),"longitude":r.get("좌표(X)") or r.get("X좌표"),"latitude":r.get("좌표(Y)") or r.get("Y좌표"),"reference_date":"2026-09-30"}
         if len(groups["hospitals"])<10000 or len(groups["pharmacies"])<10000: raise RuntimeError("Incomplete or unrecognized source tables; existing data preserved")
         items=[x for g in groups.values() for x in g.values()]
         save(ROOT/"facilities.json",{"items":items,"source":PAGE,"collected_at":now(),"verified":False})
