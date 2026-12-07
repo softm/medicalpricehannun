@@ -1,10 +1,10 @@
-name: Collect HIRA hospitals
+name: Collect HIRA facilities from files
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'scripts/collect_hospitals.py'
+      - 'scripts/collect_facility_files.py'
       - '.github/workflows/collect-hospitals.yml'
   schedule:
     - cron: '0 18 * * 0'
@@ -19,12 +19,12 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Collect hospital data
+      - name: Install XLSX reader
+        run: python3 -m pip install openpyxl==3.1.5
+      - name: Download and parse official facility files
         id: collect
         continue-on-error: true
-        env:
-          HIRA_API_KEY: ${{ secrets.HIRA_API_KEY }}
-        run: python3 scripts/collect_hospitals.py
+        run: python3 scripts/collect_facility_files.py
       - name: Publish data and status
         if: always()
         run: |
