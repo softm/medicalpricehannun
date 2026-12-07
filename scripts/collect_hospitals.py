@@ -12,7 +12,7 @@ def save(path,obj):
     tmp.write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     tmp.replace(path)
 def page(key,n):
-    params=urllib.parse.urlencode(dict(serviceKey=key,pageNo=n,numOfRows=100,_type="json"))
+    params=urllib.parse.urlencode(dict(serviceKey=urllib.parse.unquote(key),pageNo=n,numOfRows=100))
     for attempt in range(3):
         try:
             with urllib.request.urlopen(URL+"?"+params,timeout=40) as r: raw=r.read()
@@ -26,7 +26,7 @@ def page(key,n):
         response=json.loads(raw)["response"]
         header=response["header"]; body=response["body"]
         code=str(header["resultCode"])
-        if code not in ("00","0"): raise RuntimeError("API result "+code if code.isdigit() else "API error")
+        if code not in ("00","0"): raise RuntimeError("API result "+code+": "+str(header.get("resultMsg","")).replace(key,"[redacted]").replace(urllib.parse.unquote(key),"[redacted]")[:200])
         items=body.get("items") or {}
         rows=items.get("item",[]) if isinstance(items,dict) else items
         if isinstance(rows,dict): rows=[rows]
@@ -34,7 +34,7 @@ def page(key,n):
     except (ValueError,KeyError,TypeError):
         root=ET.fromstring(raw)
         code=root.findtext(".//resultCode") or ""
-        if code not in ("00","0"): raise RuntimeError("XML API result "+code if code.isdigit() else "XML API error")
+        if code not in ("00","0"): raise RuntimeError("XML API result "+code+": "+(root.findtext(".//resultMsg") or "").replace(key,"[redacted]").replace(urllib.parse.unquote(key),"[redacted]")[:200])
         return int(root.findtext(".//totalCount")), [{c.tag:c.text for c in item} for item in root.findall(".//item")]
 def main():
     s=json.loads(STATUS.read_text()); d=next(x for x in s["datasets"] if x["id"]=="hospitals")
