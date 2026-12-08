@@ -13,7 +13,7 @@ def pages(op,**params):
    with urllib.request.urlopen(base+op+"?"+q,timeout=45) as r: root=ET.fromstring(r.read())
   except Exception as e: raise RuntimeError(type(e).__name__) from None
   code=root.findtext(".//resultCode") or root.findtext(".//returnReasonCode")
-  if code not in ("00","0"):raise RuntimeError("API code "+str(code))
+  if code not in ("00","0"):raise RuntimeError("API code "+str(code)+" "+(root.findtext(".//resultMsg") or "")[:100])
   total=int(root.findtext(".//totalCount") or 0); rows=root.findall(".//item")
   for row in rows:yield {c.tag:c.text for c in row}
   seen+=len(rows)
@@ -23,25 +23,20 @@ def pages(op,**params):
 def main():
  s=json.loads((D/"status.json").read_text());d=next(x for x in s["datasets"] if x["id"]=="nonpay");d.update(last_checked=now(),cycle="매주 화요일 03:00 KST")
  try:
-  codes=list(pages("getNonPaymentItemCodeList2"))
-  if not codes:raise RuntimeError("empty item master")
-  save(D/"nonpay-items.json",{"items":codes})
-  ids={str(x["id"]) for x in json.loads((D/"facilities.json").read_text())["items"]}
+  facilities=json.loads((D/"facilities.json").read_text())["items"]
+  eligible=[x for x in facilities if x.get("type") in ("상급종합","상급종합병원","종합병원","병원","요양병원","치과병원","한방병원","정신병원")]
+  if not eligible:raise RuntimeError("No eligible hospital types found")
   out=[]; unmatched=0; raw_count=0
-  for c in codes:
-   code=c.get("npayCd") or c.get("npay_cd")
-   if not code:raise RuntimeError("unknown item code fields: "+",".join(c.keys()))
-   for r in pages("getNonPaymentItemHospList2",itemCd=code):
+  for x in eligible:
+   ident=str(x["id"])
+   for r in pages("getNonPaymentItemHospDtlList",ykiho=ident):
     raw_count+=1
-    ident=r.get("ykiho")
-    if ident not in ids:unmatched+=1;continue
-    def val(*keys):
-     for k in keys:
-      v=r.get(k)
-      if v and v.replace(",","").isdigit():return int(v.replace(",",""))
-    lo=val("minPrc","minAmt","min_prc");hi=val("maxPrc","maxAmt","max_prc")
-    if lo is None or hi is None:raise RuntimeError("unknown price fields: "+",".join(r.keys()))
-    out.append(dict(facility_id=ident,item_code=code,item_name=c.get("npayKorNm") or c.get("npay_kor_nm") or code,price=lo,max_price=hi,reference_date=r.get("adtFrDd"),source="HIRA"))
+    if r.get("ykiho")!=ident:unmatched+=1;continue
+    code=r.get("npayCd"); amount=r.get("curAmt")
+    if not code or not amount or not amount.isdigit():continue
+    end=r.get("adtEndDd") or "99991231"
+    if end<datetime.now(timezone.utc).strftime("%Y%m%d"):continue
+    out.append(dict(facility_id=ident,item_code=code,item_name=r.get("npayKorNm") or code,price=int(amount),max_price=int(amount),reference_date=r.get("adtFrDd"),source="HIRA",detail=r.get("yadmNpayCdNm")))
   if not out:raise RuntimeError("no matched prices")
   save(D/"prices.json",{"items":out,"source":base,"collected_at":now()})
   d.update(status="success",count=len(out),total=raw_count,unmatched=unmatched,last_success=now(),error=None);s["price_count"]=len(out)
