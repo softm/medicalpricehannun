@@ -8,3 +8,8 @@
 .tabs > button{flex-shrink:0;min-width:44px;min-height:44px;box-sizing:border-box}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.tabs button{padding-inline:2px;font-size:clamp(12px,3.6vw,15px)}
 }
+
+/* hannun-map-web 0.4.51 · compact navigation · ae0521b916c0b05d338ac2fd3d222d359b23f4e1 */
+.tabs button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+.tabs button:focus-visible{outline:2px solid #076e87;outline-offset:1px}
+@media(max-width:340px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
