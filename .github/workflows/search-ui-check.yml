@@ -47,6 +47,31 @@ jobs:
                   datum.unit="회";S.unitIndex.get("T").add("일");if(price(row)!==null)return false;
                   S.unitIndex.get("T").delete("일");datum.price=null;return price(row)===null;
                   }''')
+                  entry=page.locator('[data-hn-filter-entry]')
+                  entry.click()
+                  panel=page.locator('[data-hn-filter-shell]')
+                  assert panel.locator('[name=max]').is_disabled()
+                  panel.locator('[data-hn-filter-head] button').click()
+                  page.evaluate('''()=>{
+                    const datum={item_code:'TEST',price:4500,unit:'회'};
+                    S.items=[{id:'one',name:'테스트 1'},{id:'two',name:'테스트 2'}];
+                    S.prices=[datum]; S.priceIndex=new Map([['one',[datum]],['two',[{...datum,price:7500}]]]);
+                    S.unitIndex=new Map([['TEST',new Set(['회'])]]);
+                    cats.splice(1,cats.length,'TEST');chips();render()
+                  }''')
+                  entry.click()
+                  panel.locator('[name=category]').select_option('TEST')
+                  panel.locator('[name=max]').fill('5000')
+                  panel.locator('[data-hn-submit]').click()
+                  assert page.evaluate('S.filtered.map(r=>r.id)')==['one']
+                  entry.click()
+                  panel.locator('[data-hn-filter-foot] button').first.click()
+                  panel.locator('[data-hn-filter-head] button').click()
+                  assert page.evaluate('S.filtered.map(r=>r.id)')==['one']
+                  entry.click()
+                  panel.locator('[data-hn-filter-foot] button').first.click()
+                  panel.locator('[data-hn-submit]').click()
+                  assert page.evaluate('S.filtered.length')==2
                   print('PASS',width,height,flush=True)
                   page.close()
               b.close()

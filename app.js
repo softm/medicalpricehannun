@@ -38,7 +38,23 @@ async function fitFiltered(){
  resultFit.request(S.filtered.filter(valid).map(x=>({lat:+x.latitude,lng:+x.longitude})));
 }
 function renderFilter(){S.page=0;render();fitFiltered().catch(()=>{});}
-function chips(){for(const c of cats){const b=button(S.itemNames?.get(c)||c,()=>{S.category=c;S.page=0;chips();renderFilter()});b.classList.toggle('active',c===S.category);if(c===cats[0])$('categories').replaceChildren();$('categories').append(b)}$('bands').replaceChildren();for(const c of ['저렴','보통','비쌈','가격 미확인']){const b=button(c,()=>{S.bands.has(c)?S.bands.delete(c):S.bands.add(c);chips();renderFilter()});b.classList.toggle('active',S.bands.has(c));$('bands').append(b)}}
+function priceScopeHint(category){
+ if(!S.prices.length)return '비교 가능한 공개 가격을 불러온 뒤 가격 범위를 설정할 수 있습니다.';
+ if(category==='전체')return '진료 항목을 하나 선택하면 가격 범위를 설정할 수 있습니다.';
+ if(S.unitIndex?.get(category)?.size!==1)return '세부 조건과 단위가 일치하는 항목만 가격 범위를 설정할 수 있습니다.';
+ return '';
+}
+function setPriceScope(root,category){
+ const hint=priceScopeHint(category);
+ const notice=root.querySelector('[data-price-hint]');
+ if(notice){notice.textContent=hint;notice.hidden=!hint}
+ for(const key of ['min','max']){
+  const input=root.querySelector(root===document?'#'+key:'[name="'+key+'"]');
+  input.disabled=!!hint;
+  if(hint){input.value='';input.setCustomValidity('')}
+ }
+}
+function chips(){setPriceScope(document,S.category);for(const c of cats){const b=button(S.itemNames?.get(c)||c,()=>{S.category=c;S.page=0;chips();renderFilter()});b.classList.toggle('active',c===S.category);if(c===cats[0])$('categories').replaceChildren();$('categories').append(b)}$('bands').replaceChildren();for(const c of ['저렴','보통','비쌈','가격 미확인']){const b=button(c,()=>{S.bands.has(c)?S.bands.delete(c):S.bands.add(c);chips();renderFilter()});b.classList.toggle('active',S.bands.has(c));$('bands').append(b)}}
 function baseFilter(){const q=$('query').value.trim().toLowerCase(),r=$('region').value.trim(),t=$('type').value,bounds=S.viewport&&S.map?S.map.getBounds():null;return S.items.filter(x=>(S.category==='전체'||matching(x).length>0)&&(!q||String(x.name).toLowerCase().includes(q))&&(!r||String(x.address).includes(r))&&(!t||x.type===t)&&(!S.favOnly||fav.has(String(x.id)))&&(!bounds||(valid(x)&&bounds.hasLatLng(new naver.maps.LatLng(+x.latitude,+x.longitude)))))}
 function render(){const base=baseFilter(),values=base.map(price).filter(Number.isFinite).sort((a,b)=>a-b);S.median=values.length?(values[Math.floor((values.length-1)/2)]+values[Math.ceil((values.length-1)/2)])/2:null;const min=$('min').value,max=$('max').value;S.filtered=base.filter(x=>{const p=price(x);return S.bands.has(band(x))&&(!min||(Number.isFinite(p)&&p>=+min))&&(!max||(Number.isFinite(p)&&p<=+max))});const sort=$('sort').value;S.filtered.sort((a,b)=>(sort==='distance'?distance(a)-distance(b):sort==='price'?(price(a)??Infinity)-(price(b)??Infinity):String(a.name).localeCompare(String(b.name),'ko'))||String(a.id).localeCompare(String(b.id)));S.page=Math.min(S.page,Math.max(0,Math.ceil(S.filtered.length/30)-1));$('count').textContent='검색 결과 '+S.filtered.length.toLocaleString()+'곳';$('results').replaceChildren();for(const x of S.filtered.slice(S.page*30,S.page*30+30)){const a=document.createElement('article');a.innerHTML='<h3>'+esc(x.name)+'</h3><p>'+esc(x.type)+' · '+esc(dist(x))+'</p><p>'+esc(x.address)+'</p><p class="price">'+money(price(x))+'</p>';a.append(button('상세',()=>detail(x)),button(fav.has(String(x.id))?'저장됨':'저장',()=>toggleFav(x)),button(S.compare.has(String(x.id))?'비교 제외':'비교 추가',()=>toggleCompare(x)));$('results').append(a)}$('page').textContent=(S.page+1)+' / '+Math.max(1,Math.ceil(S.filtered.length/30));$('prev').disabled=S.page===0;$('next').disabled=(S.page+1)*30>=S.filtered.length;markers();stats()}
 function toggleFav(x){const id=String(x.id);fav.has(id)?fav.delete(id):fav.add(id);try{localStorage.setItem('medical-favorites',JSON.stringify([...fav]))}catch{}render()}
