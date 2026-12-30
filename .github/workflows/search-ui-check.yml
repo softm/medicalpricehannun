@@ -72,6 +72,25 @@ jobs:
                   panel.locator('[data-hn-filter-foot] button').first.click()
                   panel.locator('[data-hn-submit]').click()
                   assert page.evaluate('S.filtered.length')==2
+                  page.evaluate('''()=>{
+                    window.naver={maps:{LatLng:class{},Point:class{},Event:{addListener(){}},
+                      Marker:class{constructor(opts){this.title=opts.title}setMap(){}}}};
+                    S.map={getBounds:()=>({hasLatLng:()=>true})};render();
+                  }''')
+                  assert '좌표 정보가 없습니다' in page.locator('#mapStatus').text_content()
+                  page.evaluate("document.querySelector('#viewport').click()")
+                  assert page.evaluate('S.filtered.length===2&&!S.viewport')
+                  page.evaluate("S.items.forEach((x,k)=>{x.latitude=37.5+k/10;x.longitude=127});render()")
+                  entry.click()
+                  panel.locator('[name=category]').select_option('TEST')
+                  panel.locator('[name=max]').fill('5000')
+                  panel.locator('[data-hn-submit]').click()
+                  assert page.evaluate('S.markers.map(m=>m.title)')==['테스트 1']
+                  assert page.locator('#results article').count()==1
+                  entry.click()
+                  panel.locator('[data-hn-filter-foot] button').first.click()
+                  panel.locator('[data-hn-submit]').click()
+                  assert page.evaluate('S.markers.length===2&&S.filtered.length===2')
                   print('PASS',width,height,flush=True)
                   page.close()
               b.close()
